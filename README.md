@@ -30,9 +30,19 @@ build_windows.bat
 
 The script installs the stable `x86_64-pc-windows-msvc` Rust toolchain and creates
 `target\release\kikaifintech.exe`. To create a Windows installer, also install Inno Setup 6 and run
-`build_installer.bat`; it creates `dist\KikaiFinTech-Setup-1.0.0.exe`. The installer offers Start Menu
-and optional desktop shortcuts. Uninstalling the app does not remove its database or other data in
-`%LOCALAPPDATA%\KikaiFinTech`.
+`build_installer.bat`; it uses the version in `Cargo.toml` by default. You can pass an explicit version
+as its first argument. The installer offers Start Menu and optional desktop shortcuts. Uninstalling the
+app does not remove its database or other data in `%LOCALAPPDATA%\KikaiFinTech`.
+
+To publish a Windows installer release, push a `vMAJOR.MINOR.PATCH` tag (for example, `v1.0.1`):
+
+```powershell
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+GitHub Actions builds the installer using the tag's version and attaches it to a GitHub Release. See
+[RELEASE.md](RELEASE.md) for the full local build and release steps.
 
 The application creates its database under `%LOCALAPPDATA%\KikaiFinTech\kikaifintech.db` by default, separate from the legacy Java application's data. Set `KIKAI_DATABASE_PATH` to use a different file. The database is encrypted with SQLCipher; its random key is stored in the operating system credential store.
 
