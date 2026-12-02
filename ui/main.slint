@@ -1,0 +1,870 @@
+// THESIS: An auditable school ledger replaces the category-default dashboard of decorative metrics.
+// OWN-WORLD: Off-white ledger paper, ink navy navigation, emerald accounting actions, and ruled tables.
+// STORY: Finance staff identify their school, inspect verified totals, and complete one accountable task.
+// FIRST VIEWPORT: A fixed navy rail frames a live cashbook workspace with the primary task at upper right.
+// FORM: Desktop operations console; ranked first from the brief-pinned institutional fintech direction.
+
+import { CheckBox, LineEdit, ScrollView } from "std-widgets.slint";
+
+export struct StudentRow {
+    admission: string,
+    name: string,
+    form: string,
+    balance: string,
+}
+
+export struct ReceiptRow {
+    number: string,
+    student: string,
+    reference: string,
+    amount: string,
+}
+
+export struct VoucherRow {
+    id: string,
+    reference: string,
+    payee: string,
+    amount: string,
+    status: string,
+}
+
+export struct BankRow {
+    id: string,
+    reference: string,
+    amount: string,
+    payer: string,
+    status: string,
+    can_auto_receipt: bool,
+}
+
+export global Theme {
+    in-out property <color> canvas: #F8FAFC;
+    in-out property <color> surface: #FFFFFF;
+    in-out property <color> ink: #0B2545;
+    in-out property <color> emerald: #0F5132;
+    in-out property <color> muted: #536579;
+    in-out property <color> border: #DCE4EA;
+    in-out property <color> soft: #EDF3F1;
+    in-out property <color> success: #146C43;
+    in-out property <color> warning: #8A5A00;
+    in-out property <color> danger: #A12B36;
+}
+
+component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: false;
+    in property <bool> compact: false;
+    callback clicked();
+    height: compact ? 38px : 44px;
+    min-width: compact ? 92px : 128px;
+    border-radius: 7px;
+    background: primary ? Theme.emerald : Theme.surface;
+    border-width: primary ? 0px : 1px;
+    border-color: Theme.border;
+
+    Text {
+        text: root.label;
+        color: root.primary ? #FFFFFF : Theme.ink;
+        font-family: "Segoe UI";
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component PageTitle inherits VerticalLayout {
+    in property <string> heading;
+    in property <string> subheading;
+    spacing: 5px;
+    Text {
+        text: root.heading;
+        color: Theme.ink;
+        font-family: "Segoe UI";
+        font-size: 27px;
+        font-weight: 700;
+    }
+    Text {
+        text: root.subheading;
+        color: Theme.muted;
+        font-family: "Segoe UI";
+        font-size: 14px;
+    }
+}
+
+component FieldLabel inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder;
+    in-out property <string> text;
+    in property <bool> password: false;
+    spacing: 7px;
+    Text {
+        text: root.label;
+        color: Theme.ink;
+        font-family: "Segoe UI";
+        font-size: 13px;
+        font-weight: 600;
+    }
+    LineEdit {
+        text <=> root.text;
+        placeholder-text: root.placeholder;
+        input-type: root.password ? InputType.password : InputType.text;
+        font-size: 14px;
+    }
+}
+
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected: false;
+    callback clicked();
+    height: 42px;
+    border-radius: 6px;
+    background: selected ? #1B3C5C : transparent;
+    Text {
+        x: 14px;
+        text: root.label;
+        color: root.selected ? #FFFFFF : #D4E1EA;
+        font-family: "Segoe UI";
+        font-size: 14px;
+        font-weight: root.selected ? 600 : 400;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component MainWindow inherits Window {
+    title: "Kikai FinTech";
+    preferred-width: 1440px;
+    preferred-height: 920px;
+    min-width: 1080px;
+    min-height: 700px;
+    background: Theme.canvas;
+
+    in-out property <bool> authenticated: false;
+    in-out property <bool> setup-required: true;
+    in-out property <string> current-page: "Dashboard";
+    in-out property <string> school-name: "Kikai FinTech";
+    in-out property <string> user-name: "";
+    in-out property <string> user-role: "";
+    in-out property <string> status-message: "";
+    in-out property <string> login-username: "";
+    in-out property <string> login-password: "";
+    in-out property <string> principal-username: "";
+    in-out property <string> principal-name: "";
+    in-out property <string> principal-password: "";
+    in-out property <string> bursar-username: "";
+    in-out property <string> bursar-name: "";
+    in-out property <string> bursar-password: "";
+    in-out property <string> student-admission: "";
+    in-out property <string> student-name: "";
+    in-out property <string> student-form: "";
+    in-out property <string> student-stream: "";
+    in-out property <string> student-phone: "";
+    in-out property <string> student-boarding: "Boarding";
+    in-out property <string> student-import-path: "";
+    in-out property <string> receipt-admission: "";
+    in-out property <string> receipt-reference: "";
+    in-out property <string> receipt-amount: "";
+    in-out property <string> receipt-date: "";
+    in-out property <string> receipt-method: "bank_slip";
+    in-out property <string> bank-pdf-path: "";
+    in-out property <string> bank-regex: "";
+    in-out property <string> sms-template: "Hello {parent_name}, {student_name} ({adm_no}) has an outstanding fee balance of KSh {term_balance}. Paybill {paybill}, account {adm_no}.";
+    in-out property <string> sms-cost-per-page: "1.00";
+    in-out property <bool> sms-confirmation-open: false;
+    in-out property <bool> payment-sms-enabled: false;
+    in-out property <string> sms-recipient-count: "0";
+    in-out property <string> sms-preview-text: "";
+    in-out property <string> sms-provider: "AfricasTalking";
+    in-out property <string> sms-username: "";
+    in-out property <string> sms-api-key: "";
+    in-out property <string> sms-sender-id: "";
+    in-out property <string> sms-endpoint: "";
+    in-out property <string> mpesa-consumer-key: "";
+    in-out property <string> mpesa-consumer-secret: "";
+    in-out property <string> mpesa-passkey: "";
+    in-out property <string> mpesa-shortcode: "";
+    in-out property <string> callback-secret: "";
+    in-out property <string> relay-endpoint: "";
+    in-out property <string> relay-secret: "";
+    in-out property <string> new-account-username: "";
+    in-out property <string> new-account-name: "";
+    in-out property <string> new-account-role: "accounts_clerk";
+    in-out property <string> new-account-password: "";
+    in-out property <string> current-password: "";
+    in-out property <string> changed-password: "";
+    in-out property <string> export-path: "";
+    in-out property <string> school-address: "";
+    in-out property <string> bank-name: "";
+    in-out property <string> bank-account: "";
+    in-out property <string> paybill: "";
+    in-out property <string> academic-year: "2026";
+    in-out property <string> current-term: "1";
+    in-out property <[StudentRow]> students;
+    in-out property <[ReceiptRow]> recent-receipts;
+    in-out property <[VoucherRow]> vouchers;
+    in-out property <[BankRow]> bank-entries;
+    in-out property <string> collected-today: "KSh 0.00";
+    in-out property <string> outstanding-total: "KSh 0.00";
+    in-out property <string> student-count: "0";
+    in-out property <string> receipt-count: "0";
+
+    callback login(string, string);
+    callback setup-school(string, string, string, string, string, string, string);
+    callback navigate(string);
+    callback logout();
+    callback add-student(string, string, string, string, string, string);
+    callback import-students(string, string);
+    callback post-receipt(string, string, string, string, string);
+    callback import-bank-pdf(string, string);
+    callback reconcile-entry(string, bool);
+    callback send-reminders(string);
+    callback preview-reminders(string);
+    callback save-sms-config(string, string, string, string, string, string);
+    callback save-payment-config(string, string, string, string, string, string, string);
+    callback create-account(string, string, string, string);
+    callback change-password(string, string);
+    callback request-voucher(string, string, string, string);
+    callback decide-voucher(string, bool);
+    callback export-report(string, string);
+    callback export-student-template(string);
+    callback save-confirmation-sms(bool);
+    callback save-school-settings(string, string, string, string, string, string, string, string);
+    callback seed-fees();
+    callback charge-current-term();
+
+    if !root.authenticated: Rectangle {
+        background: Theme.canvas;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 0px;
+            Rectangle {
+                width: 42%;
+                background: Theme.ink;
+                VerticalLayout {
+                    padding-left: 52px;
+                    padding-right: 52px;
+                    alignment: center;
+                    spacing: 22px;
+                    Text {
+                        text: "KIKAI FINTECH";
+                        color: #A9D7BF;
+                        font-family: "Segoe UI";
+                        font-size: 13px;
+                        font-weight: 700;
+                        letter-spacing: 2px;
+                    }
+                    Text {
+                        text: "School finance,\nkept in balance.";
+                        color: #FFFFFF;
+                        font-family: "Segoe UI";
+                        font-size: 38px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: "Offline-first fee management, controlled by your school and backed by an auditable ledger.";
+                        color: #C5D3DF;
+                        font-family: "Segoe UI";
+                        font-size: 16px;
+                        wrap: word-wrap;
+                        max-width: 390px;
+                    }
+                    Rectangle {
+                        height: 1px;
+                        background: #35506A;
+                    }
+                    Text {
+                        text: "Encrypted records  ·  Exact KSh accounting  ·  Principal-led controls";
+                        color: #A9D7BF;
+                        font-family: "Segoe UI";
+                        font-size: 12px;
+                        wrap: word-wrap;
+                        max-width: 390px;
+                    }
+                }
+            }
+            Rectangle {
+                background: Theme.canvas;
+                VerticalLayout {
+                    alignment: center;
+                    padding-left: 48px;
+                    padding-right: 48px;
+                    spacing: 16px;
+                    if root.setup-required: VerticalLayout {
+                        spacing: 15px;
+                        PageTitle {
+                            heading: "Set up your school";
+                            subheading: "Create the first Principal and Bursar accounts. Passwords are never stored in plain text.";
+                        }
+                        FieldLabel { label: "School name"; placeholder: "School"; text <=> root.school-name; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            FieldLabel { label: "Principal username"; placeholder: "principal"; text <=> root.principal-username; }
+                            FieldLabel { label: "Principal full name"; placeholder: "Full name"; text <=> root.principal-name; }
+                        }
+                        FieldLabel { label: "Principal password (12+ characters)"; placeholder: "Create a strong password"; text <=> root.principal-password; password: true; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            FieldLabel { label: "Bursar username"; placeholder: "bursar"; text <=> root.bursar-username; }
+                            FieldLabel { label: "Bursar full name"; placeholder: "Full name"; text <=> root.bursar-name; }
+                        }
+                        FieldLabel { label: "Bursar password (12+ characters)"; placeholder: "Create a strong password"; text <=> root.bursar-password; password: true; }
+                        ActionButton {
+                            label: "Create accounts and continue";
+                            primary: true;
+                            clicked => { root.setup-school(root.school-name, root.principal-username, root.principal-name, root.principal-password, root.bursar-username, root.bursar-name, root.bursar-password); }
+                        }
+                    }
+                    if !root.setup-required: VerticalLayout {
+                        spacing: 16px;
+                        PageTitle {
+                            heading: "Welcome back";
+                            subheading: "Sign in with your school account to continue.";
+                        }
+                        FieldLabel { label: "Username"; placeholder: "Your username"; text <=> root.login-username; }
+                        FieldLabel { label: "Password"; placeholder: "Your password"; text <=> root.login-password; password: true; }
+                        ActionButton {
+                            label: "Sign in securely";
+                            primary: true;
+                            clicked => { root.login(root.login-username, root.login-password); }
+                        }
+                    }
+                    Text {
+                        text: root.status-message;
+                        color: #A12B36;
+                        font-family: "Segoe UI";
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+
+    if root.authenticated: HorizontalLayout {
+        spacing: 0px;
+        Rectangle {
+            width: 236px;
+            background: Theme.ink;
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 21px;
+                padding-bottom: 16px;
+                spacing: 18px;
+                VerticalLayout {
+                    padding-left: 8px;
+                    spacing: 4px;
+                    Text {
+                        text: "KIKAI FINTECH";
+                        color: #A9D7BF;
+                        font-family: "Segoe UI";
+                        font-size: 12px;
+                        font-weight: 700;
+                        letter-spacing: 1.8px;
+                    }
+                    Text {
+                        text: root.school-name;
+                        color: #FFFFFF;
+                        font-family: "Segoe UI";
+                        font-size: 13px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                }
+                Rectangle { height: 1px; background: #35506A; }
+                VerticalLayout {
+                    spacing: 3px;
+                    for page in ["Dashboard", "Students", "Fee Structure", "Receipting", "Bank Reconciliation", "SMS Center", "Vouchers", "Reports", "Settings"] : NavItem {
+                        label: page;
+                        selected: root.current-page == page;
+                        clicked => { root.navigate(page); }
+                    }
+                }
+                Rectangle { height: 1px; background: #35506A; }
+                VerticalLayout {
+                    alignment: end;
+                    spacing: 3px;
+                    Text { text: root.user-name; color: #FFFFFF; font-size: 13px; font-weight: 600; }
+                    Text { text: root.user-role; color: #AFC0CE; font-size: 12px; }
+                    NavItem {
+                        label: "Sign out";
+                        clicked => { root.logout(); }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 0px;
+            Rectangle {
+                height: 66px;
+                background: Theme.surface;
+                border-color: Theme.border;
+                border-width: 0px;
+                HorizontalLayout {
+                    padding-left: 30px;
+                    padding-right: 30px;
+                    spacing: 12px;
+                    Text {
+                        text: root.current-page;
+                        color: Theme.ink;
+                        font-family: "Segoe UI";
+                        font-size: 17px;
+                        font-weight: 650;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { }
+                    Text {
+                        text: root.user-name + "  ·  " + root.user-role;
+                        color: Theme.muted;
+                        font-family: "Segoe UI";
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            Rectangle {
+                background: Theme.canvas;
+                ScrollView {
+                    VerticalLayout {
+                        padding: 30px;
+                        spacing: 22px;
+
+                        if root.current-page == "Dashboard": VerticalLayout {
+                            spacing: 22px;
+                            PageTitle {
+                                heading: "Finance overview";
+                                subheading: "A live view of collections, balances, and the work that needs attention.";
+                            }
+                            HorizontalLayout {
+                                spacing: 14px;
+                                Rectangle {
+                                    background: Theme.ink;
+                                    border-radius: 9px;
+                                    min-width: 275px;
+                                    VerticalLayout {
+                                        padding: 20px;
+                                        spacing: 10px;
+                                        Text { text: "COLLECTED TODAY"; color: #A9D7BF; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+                                        Text { text: root.collected-today; color: #FFFFFF; font-size: 29px; font-weight: 700; }
+                                        Text { text: "Posted to the school ledger"; color: #C5D3DF; font-size: 12px; }
+                                    }
+                                }
+                                VerticalLayout {
+                                    padding: 18px;
+                                    spacing: 9px;
+                                    Rectangle { height: 2px; background: Theme.emerald; }
+                                    Text { text: "OUTSTANDING FEES"; color: Theme.muted; font-size: 11px; font-weight: 700; letter-spacing: 0.7px; }
+                                    Text { text: root.outstanding-total; color: Theme.ink; font-size: 25px; font-weight: 700; }
+                                    Text { text: "Student receivables"; color: Theme.muted; font-size: 12px; }
+                                }
+                                VerticalLayout {
+                                    padding: 18px;
+                                    spacing: 9px;
+                                    Rectangle { height: 2px; background: #8BA89A; }
+                                    Text { text: "ACTIVE STUDENTS"; color: Theme.muted; font-size: 11px; font-weight: 700; letter-spacing: 0.7px; }
+                                    Text { text: root.student-count; color: Theme.ink; font-size: 25px; font-weight: 700; }
+                                    Text { text: "Across all forms and streams"; color: Theme.muted; font-size: 12px; }
+                                }
+                                VerticalLayout {
+                                    padding: 18px;
+                                    spacing: 9px;
+                                    Rectangle { height: 2px; background: #9BAAC0; }
+                                    Text { text: "RECEIPTS TODAY"; color: Theme.muted; font-size: 11px; font-weight: 700; letter-spacing: 0.7px; }
+                                    Text { text: root.receipt-count; color: Theme.ink; font-size: 25px; font-weight: 700; }
+                                    Text { text: "Recorded payments"; color: Theme.muted; font-size: 12px; }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 18px;
+                                VerticalLayout {
+                                    padding: 20px;
+                                    spacing: 14px;
+                                    PageTitle { heading: "Recent receipts"; subheading: "Latest payments posted to the ledger."; }
+                                    HorizontalLayout {
+                                        Text { text: "RECEIPT"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                        Text { text: "STUDENT"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                        Text { text: "REFERENCE"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                        Text { text: "AMOUNT"; color: Theme.muted; font-size: 11px; font-weight: 700; horizontal-alignment: right; }
+                                    }
+                                    Rectangle { height: 1px; background: Theme.border; }
+                                    for receipt in root.recent-receipts: HorizontalLayout {
+                                        height: 34px;
+                                        Text { text: receipt.number; color: Theme.ink; font-size: 12px; }
+                                        Text { text: receipt.student; color: Theme.ink; font-size: 12px; }
+                                        Text { text: receipt.reference; color: Theme.muted; font-size: 12px; }
+                                        Text { text: receipt.amount; color: Theme.ink; font-size: 12px; horizontal-alignment: right; }
+                                    }
+                                    if root.recent-receipts.length == 0: Text { text: "No receipts have been posted."; color: Theme.muted; font-size: 13px; }
+                                }
+                                VerticalLayout {
+                                    width: 310px;
+                                    padding: 20px;
+                                    spacing: 12px;
+                                    PageTitle { heading: "Quick actions"; subheading: "Start a finance task."; }
+                                    ActionButton { label: "Record a receipt"; primary: true; clicked => { root.navigate("Receipting"); } }
+                                    ActionButton { label: "Find a student"; clicked => { root.navigate("Students"); } }
+                                    ActionButton { label: "Reconcile a statement"; clicked => { root.navigate("Bank Reconciliation"); } }
+                                }
+                            }
+                        }
+
+                        if root.current-page == "Students": VerticalLayout {
+                            spacing: 18px;
+                            PageTitle { heading: "Students"; subheading: "Maintain the admission register and parent contact details."; }
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 14px;
+                                Text { text: "Add student"; color: Theme.ink; font-size: 16px; font-weight: 650; }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    FieldLabel { label: "Admission number"; placeholder: "e.g. KFK/001"; text <=> root.student-admission; }
+                                    FieldLabel { label: "Student full name"; placeholder: "Full name"; text <=> root.student-name; }
+                                    FieldLabel { label: "Form / class"; placeholder: "Form 1"; text <=> root.student-form; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    FieldLabel { label: "Stream"; placeholder: "Stream (optional)"; text <=> root.student-stream; }
+                                    FieldLabel { label: "Parent phone"; placeholder: "+254..."; text <=> root.student-phone; }
+                                    FieldLabel { label: "Boarding status"; placeholder: "Boarding or Day"; text <=> root.student-boarding; }
+                                }
+                                ActionButton {
+                                    label: "Save student";
+                                    primary: true;
+                                    clicked => { root.add-student(root.student-admission, root.student-name, root.student-form, root.student-stream, root.student-phone, root.student-boarding); }
+                                }
+                                Rectangle { height: 1px; background: Theme.border; }
+                                Text { text: "Import a validated CSV or XLSX file. Any invalid or duplicate row rejects the entire batch."; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    FieldLabel { label: "Import file path"; placeholder: "Path to CSV or XLSX"; text <=> root.student-import-path; }
+                                    ActionButton { label: "Import CSV"; clicked => { root.import-students(root.student-import-path, "csv"); } }
+                                    ActionButton { label: "Import XLSX"; clicked => { root.import-students(root.student-import-path, "xlsx"); } }
+                                }
+                            }
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 10px;
+                                HorizontalLayout {
+                                    Text { text: "Admission number"; color: Theme.muted; font-size: 12px; font-weight: 700; }
+                                    Text { text: "Student"; color: Theme.muted; font-size: 12px; font-weight: 700; }
+                                    Text { text: "Form"; color: Theme.muted; font-size: 12px; font-weight: 700; }
+                                    Text { text: "Balance (KSh)"; color: Theme.muted; font-size: 12px; font-weight: 700; horizontal-alignment: right; }
+                                }
+                                Rectangle { height: 1px; background: Theme.border; }
+                                for student in root.students: HorizontalLayout {
+                                    height: 38px;
+                                    Text { text: student.admission; color: Theme.ink; font-size: 13px; }
+                                    Text { text: student.name; color: Theme.ink; font-size: 13px; }
+                                    Text { text: student.form; color: Theme.muted; font-size: 13px; }
+                                    Text { text: student.balance; color: Theme.ink; font-size: 13px; horizontal-alignment: right; }
+                                }
+                                if root.students.length == 0: Text { text: "No students have been added."; color: Theme.muted; font-size: 13px; }
+                                ActionButton {
+                                    label: "Download XLSX import template";
+                                    clicked => { root.export-student-template(root.export-path); }
+                                }
+                            }
+                        }
+
+                        if root.current-page == "Fee Structure": VerticalLayout {
+                            spacing: 18px;
+                            PageTitle { heading: "Fee structure"; subheading: "Review the included schedule, set the current term in Settings, then bill active students."; }
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 14px;
+                                Text { text: "2026 boarding structure"; color: Theme.ink; font-size: 17px; font-weight: 650; }
+                                HorizontalLayout {
+                                    Text { text: "Boarding"; color: Theme.ink; font-size: 14px; }
+                                    Text { text: "Term 1  KSh 21,000"; color: Theme.muted; font-size: 13px; }
+                                    Text { text: "Term 2  KSh 12,500"; color: Theme.muted; font-size: 13px; }
+                                    Text { text: "Term 3  KSh 7,000"; color: Theme.muted; font-size: 13px; }
+                                    Text { text: "Annual  KSh 40,500"; color: Theme.ink; font-size: 13px; font-weight: 650; }
+                                }
+                                Text { text: "EWC 2,500  ·  Personal Emolument 3,500  ·  RMI 2,500  ·  Administration 2,500  ·  L.T & T 2,500  ·  Activity 2,500"; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                                Rectangle { height: 1px; background: Theme.border; }
+                                HorizontalLayout {
+                                    Text { text: "Boarding annual total"; color: Theme.ink; font-size: 14px; font-weight: 650; }
+                                    Text { text: "KSh 40,500"; color: Theme.emerald; font-size: 19px; font-weight: 700; }
+                                    Text { text: "Day scholar Term 1 · Lunch 5,500 + EWC 1,000 + Activity 1,000 + Administration 1,000"; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                                    Text { text: "KSh 8,500"; color: Theme.ink; font-size: 14px; font-weight: 650; }
+                                }
+                                ActionButton { label: "Seed missing 2026 schedule entries"; primary: true; clicked => { root.seed-fees(); } }
+                                if root.user-role == "principal" || root.user-role == "bursar": ActionButton {
+                                    label: "Bill current term for all active students";
+                                    primary: true;
+                                    clicked => { root.charge-current-term(); }
+                                }
+                            }
+                        }
+
+                        if root.current-page == "Receipting": VerticalLayout {
+                            spacing: 18px;
+                            PageTitle { heading: "Record a receipt"; subheading: "Payments post atomically to the ledger and receive a unique receipt number."; }
+                            VerticalLayout {
+                                padding: 22px;
+                                spacing: 16px;
+                                HorizontalLayout {
+                                    spacing: 14px;
+                                    FieldLabel { label: "Admission number"; placeholder: "Search student admission"; text <=> root.receipt-admission; }
+                                    FieldLabel { label: "Payment reference"; placeholder: "Bank slip or M-Pesa reference"; text <=> root.receipt-reference; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 14px;
+                                    FieldLabel { label: "Amount (KSh)"; placeholder: "0.00"; text <=> root.receipt-amount; }
+                                    FieldLabel { label: "Payment date (YYYY-MM-DD)"; placeholder: "2026-01-31"; text <=> root.receipt-date; }
+                                    FieldLabel { label: "Method (bank_slip / mpesa / cash)"; placeholder: "bank_slip"; text <=> root.receipt-method; }
+                                }
+                                Text { text: "Cash exceptions may only be posted by the Principal. M-Pesa and bank references are checked for duplicates."; color: Theme.warning; font-size: 13px; wrap: word-wrap; }
+                                ActionButton {
+                                    label: "Post receipt";
+                                    primary: true;
+                                    clicked => { root.post-receipt(root.receipt-admission, root.receipt-reference, root.receipt-amount, root.receipt-date, root.receipt-method); }
+                                }
+                            }
+                        }
+
+                        if root.current-page == "Bank Reconciliation": VerticalLayout {
+                            spacing: 18px;
+                            PageTitle { heading: "Bank reconciliation"; subheading: "Extract digital PDF statements, match exact payment references, and review exceptions."; }
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 14px;
+                                FieldLabel { label: "PDF file path"; placeholder: "Select or paste a statement PDF path"; text <=> root.bank-pdf-path; }
+                                FieldLabel { label: "Named-group regex pattern"; placeholder: "Groups: reference, date, amount; optional admission_number, payer"; text <=> root.bank-regex; }
+                                Text { text: "Scanned image-only PDFs require OCR before import. Exact amount and reference are required for automatic receipt verification."; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                                ActionButton { label: "Import and match"; primary: true; clicked => { root.import-bank-pdf(root.bank-pdf-path, root.bank-regex); } }
+                                Rectangle { height: 1px; background: Theme.border; }
+                                HorizontalLayout {
+                                    Text { text: "REFERENCE"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                    Text { text: "PAYER"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                    Text { text: "AMOUNT"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                    Text { text: "MATCH STATUS"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                }
+                                for entry in root.bank-entries: HorizontalLayout {
+                                    height: 40px;
+                                    Text { text: entry.reference; color: Theme.ink; font-size: 13px; }
+                                    Text { text: entry.payer; color: Theme.muted; font-size: 13px; }
+                                    Text { text: entry.amount; color: Theme.ink; font-size: 13px; }
+                                    Text { text: entry.status; color: entry.status == "Exact match" ? Theme.success : Theme.warning; font-size: 13px; }
+                                    if entry.can_auto_receipt && (root.user-role == "principal" || root.user-role == "bursar"): ActionButton {
+                                        label: "Auto-receipt";
+                                        compact: true;
+                                        clicked => { root.reconcile-entry(entry.id, true); }
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.current-page == "SMS Center": VerticalLayout {
+                            spacing: 18px;
+                            PageTitle { heading: "SMS Center"; subheading: "Review the reminder template and dispatch messages to parents with outstanding balances."; }
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 14px;
+                                Text { text: "Template placeholders include {parent_name}, {student_name}, {adm_no}, {class}, {term_balance}, {school_name}, {paybill}, and {account_no}."; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                                FieldLabel { label: "Reminder template"; placeholder: "Write a fee reminder"; text <=> root.sms-template; }
+                                FieldLabel { label: "Estimated KSh per SMS page"; placeholder: "1.00"; text <=> root.sms-cost-per-page; }
+                                Text { text: "Messages are sent only after explicit dispatch. Configure provider credentials under Settings."; color: Theme.warning; font-size: 13px; wrap: word-wrap; }
+                                ActionButton { label: "Preview recipient batch"; primary: true; clicked => { root.preview-reminders(root.sms-template); } }
+                                if root.sms-confirmation-open: Rectangle {
+                                    background: Theme.surface;
+                                    border-width: 1px;
+                                    border-color: Theme.border;
+                                    border-radius: 8px;
+                                    VerticalLayout {
+                                        padding: 18px;
+                                        spacing: 12px;
+                                        Text { text: "Confirm message dispatch"; color: Theme.ink; font-size: 16px; font-weight: 650; }
+                                        Text { text: root.sms-recipient-count + " eligible recipients. Review the rendered sample and estimated cost before sending."; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                                        Text { text: root.sms-preview-text; color: Theme.ink; font-size: 13px; wrap: word-wrap; }
+                                        HorizontalLayout {
+                                            spacing: 10px;
+                                            ActionButton { label: "Send now"; primary: true; clicked => { root.send-reminders(root.sms-template); root.sms-confirmation-open = false; } }
+                                            ActionButton { label: "Cancel"; clicked => { root.sms-confirmation-open = false; } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.current-page == "Vouchers": VerticalLayout {
+                            spacing: 18px;
+                            PageTitle { heading: "Payment vouchers"; subheading: "Requests remain pending until an independent Principal approves them."; }
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 12px;
+                                HorizontalLayout {
+                                    FieldLabel { label: "Reference"; placeholder: "PV-2026-001"; text <=> root.receipt-reference; }
+                                    FieldLabel { label: "Payee"; placeholder: "Supplier or staff member"; text <=> root.student-name; }
+                                }
+                                HorizontalLayout {
+                                    FieldLabel { label: "Description"; placeholder: "Purpose of payment"; text <=> root.student-form; }
+                                    FieldLabel { label: "Amount (KSh)"; placeholder: "0.00"; text <=> root.receipt-amount; }
+                                    ActionButton { label: "Request voucher"; primary: true; clicked => { root.request-voucher(root.receipt-reference, root.student-name, root.student-form, root.receipt-amount); } }
+                                }
+                            }
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 9px;
+                                HorizontalLayout {
+                                    Text { text: "REFERENCE"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                    Text { text: "PAYEE"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                    Text { text: "AMOUNT"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                    Text { text: "STATUS"; color: Theme.muted; font-size: 11px; font-weight: 700; }
+                                }
+                                for voucher in root.vouchers: HorizontalLayout {
+                                    height: 40px;
+                                    Text { text: voucher.reference; color: Theme.ink; font-size: 13px; }
+                                    Text { text: voucher.payee; color: Theme.ink; font-size: 13px; }
+                                    Text { text: voucher.amount; color: Theme.ink; font-size: 13px; }
+                                    Text { text: voucher.status; color: voucher.status == "pending" ? Theme.warning : Theme.success; font-size: 13px; }
+                                    if voucher.status == "pending" && root.user-role == "principal": ActionButton {
+                                        label: "Approve";
+                                        compact: true;
+                                        clicked => { root.decide-voucher(voucher.id, true); }
+                                    }
+                                    if voucher.status == "pending" && root.user-role == "principal": ActionButton {
+                                        label: "Reject";
+                                        compact: true;
+                                        clicked => { root.decide-voucher(voucher.id, false); }
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.current-page == "Reports": VerticalLayout {
+                            spacing: 18px;
+                            PageTitle { heading: "Reports"; subheading: "Export a point-in-time student balance register for analysis and review."; }
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 14px;
+                                FieldLabel { label: "Export file path"; placeholder: "C:\\Reports\\fee-balances.xlsx"; text <=> root.export-path; }
+                                HorizontalLayout {
+                                    ActionButton { label: "Export CSV"; primary: true; clicked => { root.export-report(root.export-path, "csv"); } }
+                                    ActionButton { label: "Export XLSX"; clicked => { root.export-report(root.export-path, "xlsx"); } }
+                                }
+                            }
+                        }
+
+                        if root.current-page == "Settings": VerticalLayout {
+                            spacing: 18px;
+                            PageTitle { heading: "School settings"; subheading: "Update school identifiers used by reports, payment instructions, and integrations."; }
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 14px;
+                                FieldLabel { label: "School name"; placeholder: "School"; text <=> root.school-name; }
+                                FieldLabel { label: "Postal address"; placeholder: "P.O. Box"; text <=> root.school-address; }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    FieldLabel { label: "Bank"; placeholder: "Bank name"; text <=> root.bank-name; }
+                                    FieldLabel { label: "Bank account"; placeholder: "Account number"; text <=> root.bank-account; }
+                                    FieldLabel { label: "Paybill"; placeholder: "Paybill number"; text <=> root.paybill; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    FieldLabel { label: "Academic year"; placeholder: "2026"; text <=> root.academic-year; }
+                                    FieldLabel { label: "Current term (1–3)"; placeholder: "1"; text <=> root.current-term; }
+                                }
+                                FieldLabel { label: "Bank statement regex"; placeholder: "Named groups for reference/date/amount"; text <=> root.bank-regex; }
+                                Text { text: "SMS gateway"; color: Theme.ink; font-size: 16px; font-weight: 650; }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    FieldLabel { label: "Provider"; placeholder: "AfricasTalking / CelcomHostPinnacle / CustomRest"; text <=> root.sms-provider; }
+                                    FieldLabel { label: "Provider username"; placeholder: "Username"; text <=> root.sms-username; }
+                                    FieldLabel { label: "Sender ID"; placeholder: "Optional sender"; text <=> root.sms-sender-id; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    FieldLabel { label: "SMS API key"; placeholder: "Stored encrypted in OS credential vault"; text <=> root.sms-api-key; password: true; }
+                                    FieldLabel { label: "Custom HTTPS endpoint"; placeholder: "Only for configured REST gateways"; text <=> root.sms-endpoint; }
+                                    FieldLabel { label: "Cost per SMS page (KSh)"; placeholder: "1.00"; text <=> root.sms-cost-per-page; }
+                                }
+                                Text { text: "M-Pesa / cloud relay credentials"; color: Theme.ink; font-size: 16px; font-weight: 650; }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    FieldLabel { label: "Daraja consumer key"; placeholder: "Consumer key"; text <=> root.mpesa-consumer-key; password: true; }
+                                    FieldLabel { label: "Daraja consumer secret"; placeholder: "Consumer secret"; text <=> root.mpesa-consumer-secret; password: true; }
+                                    FieldLabel { label: "Daraja passkey"; placeholder: "Passkey"; text <=> root.mpesa-passkey; password: true; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    FieldLabel { label: "M-Pesa shortcode"; placeholder: "Pay Bill shortcode"; text <=> root.mpesa-shortcode; }
+                                    FieldLabel { label: "Cloud relay HTTPS endpoint"; placeholder: "Polling endpoint"; text <=> root.relay-endpoint; }
+                                    FieldLabel { label: "Cloud relay secret"; placeholder: "Shared sync secret"; text <=> root.relay-secret; password: true; }
+                                }
+                                FieldLabel { label: "Payment callback signing secret"; placeholder: "At least 32 characters"; text <=> root.callback-secret; password: true; }
+                                CheckBox {
+                                    text: "Send an SMS payment confirmation after each posted receipt";
+                                    checked <=> root.payment-sms-enabled;
+                                    toggled => { root.save-confirmation-sms(root.payment-sms-enabled); }
+                                }
+                                ActionButton {
+                                    label: "Save integration credentials";
+                                    clicked => {
+                                        root.save-sms-config(root.sms-provider, root.sms-username, root.sms-api-key, root.sms-sender-id, root.sms-endpoint, root.sms-cost-per-page);
+                                        root.save-payment-config(root.mpesa-consumer-key, root.mpesa-consumer-secret, root.mpesa-passkey, root.mpesa-shortcode, root.relay-endpoint, root.relay-secret, root.callback-secret);
+                                        root.sms-api-key = "";
+                                        root.mpesa-consumer-key = "";
+                                        root.mpesa-consumer-secret = "";
+                                        root.mpesa-passkey = "";
+                                        root.relay-secret = "";
+                                        root.callback-secret = "";
+                                    }
+                                }
+                                ActionButton {
+                                    label: "Save settings";
+                                    primary: true;
+                                    clicked => { root.save-school-settings(root.school-name, root.school-address, root.bank-name, root.bank-account, root.paybill, root.academic-year, root.current-term, root.bank-regex); }
+                                }
+                                if root.user-role == "principal": VerticalLayout {
+                                    spacing: 12px;
+                                    Rectangle { height: 1px; background: Theme.border; }
+                                    Text { text: "Staff accounts"; color: Theme.ink; font-size: 16px; font-weight: 650; }
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        FieldLabel { label: "Username"; placeholder: "staff username"; text <=> root.new-account-username; }
+                                        FieldLabel { label: "Full name"; placeholder: "Staff member"; text <=> root.new-account-name; }
+                                        FieldLabel { label: "Role"; placeholder: "bursar or accounts_clerk"; text <=> root.new-account-role; }
+                                    }
+                                    FieldLabel { label: "Temporary password (12+ characters)"; placeholder: "Strong password"; text <=> root.new-account-password; password: true; }
+                                    ActionButton {
+                                        label: "Create staff account";
+                                        clicked => { root.create-account(root.new-account-username, root.new-account-name, root.new-account-role, root.new-account-password); }
+                                    }
+                                }
+                                VerticalLayout {
+                                    spacing: 12px;
+                                    Rectangle { height: 1px; background: Theme.border; }
+                                    Text { text: "Change your password"; color: Theme.ink; font-size: 16px; font-weight: 650; }
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        FieldLabel { label: "Current password"; placeholder: "Current password"; text <=> root.current-password; password: true; }
+                                        FieldLabel { label: "New password (12+ characters)"; placeholder: "New strong password"; text <=> root.changed-password; password: true; }
+                                    }
+                                    ActionButton {
+                                        label: "Update password";
+                                        clicked => { root.change-password(root.current-password, root.changed-password); }
+                                    }
+                                }
+                                Text { text: "Integration API credentials are stored in the operating system credential vault; only Principals can change them."; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                            }
+                        }
+
+                        Text {
+                            text: root.status-message;
+                            color: root.status-message == "" ? Theme.muted : Theme.emerald;
+                            font-family: "Segoe UI";
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
