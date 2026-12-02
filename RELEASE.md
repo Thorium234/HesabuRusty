@@ -3,8 +3,8 @@
 ## Build on Windows
 
 Install Rust, Visual Studio Build Tools with the **Desktop development with C++** workload and a
-Windows SDK, Strawberry Perl, and Inno Setup 6. Run commands from the **x64 Native Tools Command
-Prompt for Visual Studio**.
+Windows SDK, Strawberry Perl, and Inno Setup 6. The build scripts initialize the Visual Studio x64
+compiler environment automatically and can be run from a regular PowerShell or Command Prompt.
 
 To build the release executable:
 

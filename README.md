@@ -14,7 +14,7 @@ cargo run
 On Windows, the MinGW/GNU toolchain requires a working `ld`; if it reports
 `x86_64-w64-mingw32-gcc: fatal error: cannot execute 'ld'`, the MinGW linker is missing or not configured.
 Install Visual Studio Build Tools with the **Desktop development with C++** workload and a Windows SDK,
-and install [Strawberry Perl](https://strawberryperl.com/). Then run the following from the
+and install [Strawberry Perl](https://strawberryperl.com/). To run the app directly with Cargo, use the
 **x64 Native Tools Command Prompt**:
 
 ```bat
@@ -22,7 +22,8 @@ rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
 cargo +stable-x86_64-pc-windows-msvc run
 ```
 
-To build a release executable, run:
+The build scripts locate Visual Studio and initialize its x64 compiler environment automatically, so
+you can run them from a regular PowerShell or Command Prompt. To build a release executable, run:
 
 ```bat
 build_windows.bat
